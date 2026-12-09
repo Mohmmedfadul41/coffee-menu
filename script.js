@@ -13,9 +13,19 @@ let searchQuery = "";
    تحميل المنيو من JSON
 ========================================= */
 
+function parseJSON(value) {
+    try {
+        return Array.isArray(value)
+            ? value
+            : JSON.parse(value || "[]");
+    } catch (error) {
+        return [];
+    }
+}
+
 async function loadMenu() {
     try {
-        const response = await fetch("./data/menu.json");
+        const response = await fetch("/api/menu-db");
 
         if (!response.ok) {
             throw new Error("Cannot load menu.json");
@@ -28,14 +38,9 @@ async function loadMenu() {
         allProducts = allProducts.map(product => ({
             ...product,
 
-            notes: Array.isArray(product.notes)
-                ? product.notes
-                : [],
+         notes: parseJSON(product.notes),
 
-            ingredients: Array.isArray(product.ingredients)
-                ? product.ingredients
-                : [],
-
+          ingredients: parseJSON(product.ingredients),
             available:
                 product.available === undefined
                     ? true
