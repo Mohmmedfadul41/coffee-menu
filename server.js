@@ -247,6 +247,106 @@ app.post(
         importNext();
     }
 );
+
+/* ==================================================
+   UPDATE DUPLICATE MENU ITEMS
+================================================== */
+
+app.put(
+    "/api/update-duplicate-items",
+    verifyImportSecret,
+    (req, res) => {
+
+        const items = req.body.items;
+
+        if (!Array.isArray(items) || items.length !== 3) {
+            return res.status(400).json({
+                error: "Exactly 3 items are required"
+            });
+        }
+
+        const allowedIds = [17, 15, 13];
+
+        const sql = `
+            UPDATE menu_items
+            SET
+                description = ?,
+                price = ?,
+                category = ?,
+                image = ?,
+                notes = ?,
+                roast = ?,
+                ingredients = ?,
+                available = ?,
+                featured = ?
+            WHERE id = ? AND name = ?
+        `;
+
+        let index = 0;
+        let updated = 0;
+
+        function updateNext() {
+
+            if (index >= items.length) {
+                return res.json({
+                    message: "Update completed",
+                    updated
+                });
+            }
+
+            const item = items[index++];
+
+            if (
+                !allowedIds.includes(item.targetId) ||
+                !item.name ||
+                item.price === undefined ||
+                !item.category
+            ) {
+                return res.status(400).json({
+                    error: "Invalid item data"
+                });
+            }
+
+            db.run(
+                sql,
+                [
+                    item.description || "",
+                    item.price,
+                    item.category,
+                    item.image || "",
+                    item.notes || "[]",
+                    item.roast || "",
+                    item.ingredients || "[]",
+                    item.available ?? 1,
+                    item.featured ?? 0,
+                    item.targetId,
+                    item.name
+                ],
+                function (err) {
+
+                    if (err) {
+                        return res.status(500).json({
+                            error: "Update failed"
+                        });
+                    }
+
+                    if (this.changes === 0) {
+                        return res.status(404).json({
+                            error: "Product not found",
+                            targetId: item.targetId
+                        });
+                    }
+
+                    updated++;
+                    updateNext();
+                }
+            );
+        }
+
+        updateNext();
+    }
+);
+
 /* ==================================================
    ALL MENU ITEMS FROM SQLITE
 ================================================== */
