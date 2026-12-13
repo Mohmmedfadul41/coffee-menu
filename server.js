@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
@@ -56,7 +57,23 @@ app.use(
 );
 
 app.use(express.json());
+function verifyImportSecret(req, res, next) {
+    const secret = req.headers["x-import-secret"];
 
+    if (!process.env.IMPORT_SECRET) {
+        return res.status(500).json({
+            error: "Import secret is not configured"
+        });
+    }
+
+    if (secret !== process.env.IMPORT_SECRET) {
+        return res.status(401).json({
+            error: "Unauthorized"
+        });
+    }
+
+    next();
+}
 
 /* ==================================================
    ADMIN DASHBOARD
@@ -133,7 +150,103 @@ app.get("/api/menu", (req, res) => {
 
 });
 
+/* ==================================================
+   IMPORT MENU ITEMS
+================================================== */
 
+app.post(
+    "/api/import-menu",
+    verifyImportSecret,
+    (req, res) => {
+
+        const items = req.body.items;
+
+        if (!Array.isArray(items)) {
+            return res.status(400).json({
+                error: "Items must be an array"
+            });
+        }
+
+        const sql = `
+            INSERT INTO menu_items (
+                name,
+                description,
+                price,
+                category,
+                image,
+                notes,
+                roast,
+                ingredients,
+                available,
+                featured
+            )
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM menu_items
+                WHERE name = ?
+            )
+        `;
+
+        let imported = 0;
+        let skipped = 0;
+        let index = 0;
+
+        function importNext() {
+
+            if (index >= items.length) {
+                return res.json({
+                    message: "Import completed",
+                    imported,
+                    skipped
+                });
+            }
+
+            const item = items[index++];
+
+            if (
+                !item.name ||
+                item.price === undefined ||
+                !item.category
+            ) {
+                skipped++;
+                return importNext();
+            }
+
+            db.run(
+                sql,
+                [
+                    item.name,
+                    item.description || "",
+                    item.price,
+                    item.category,
+                    item.image || "",
+                    item.notes || "[]",
+                    item.roast || "",
+                    item.ingredients || "[]",
+                    item.available ?? 1,
+                    item.featured ?? 0,
+                    item.name
+                ],
+                function (err) {
+
+                    if (err) {
+                        console.error("Import error:", err);
+                        skipped++;
+                    } else if (this.changes > 0) {
+                        imported++;
+                    } else {
+                        skipped++;
+                    }
+
+                    importNext();
+                }
+            );
+        }
+
+        importNext();
+    }
+);
 /* ==================================================
    ALL MENU ITEMS FROM SQLITE
 ================================================== */
@@ -783,13 +896,6 @@ app.get("/test-db", (req, res) => {
    START SERVER
 ================================================== */
 
-app.listen(
-    PORT,
-    () => {
-
-        console.log(
-            `Server running at http://localhost:${PORT}`
-        );
-
-    }
-);
+app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Server running at http://127.0.0.1:${PORT}`);
+});
