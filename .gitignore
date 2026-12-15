@@ -1,3 +1,7 @@
 node_modules/
 data/coffee.db
 .env
+# Local database backups
+data/*.db
+server-review.txt
+server-sqlite-backup.js

@@ -4,7 +4,7 @@
   "description": "QUAINT Digital Menu",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server-postgres.js"
   },
   "keywords": [
     "quaint",
@@ -21,6 +21,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.2.1",
     "multer": "^2.2.0",
+    "pg": "^8.23.1",
     "sqlite3": "^6.0.1"
   }
 }
