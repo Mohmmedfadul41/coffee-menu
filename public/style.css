@@ -1705,3 +1705,98 @@ main > h2 {
         left: 15px;
     }
 }
+/* ==========================================
+   QUAINT - Larger and clearer menu cards
+========================================== */
+
+.products,
+#featuredMenu .products,
+#menu .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+}
+
+.flip-card {
+    height: 480px;
+}
+
+.flip-card-front img {
+    height: 270px;
+}
+
+.card-content {
+    padding: 20px;
+}
+
+.card-content h3 {
+    font-size: 23px;
+}
+
+.card-content p {
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+@media (max-width: 700px) {
+    .products,
+    #featuredMenu .products,
+    #menu .products {
+        grid-template-columns: 1fr;
+        gap: 22px;
+    }
+
+    .flip-card {
+        height: 490px;
+    }
+
+    .flip-card-front img {
+        height: 285px;
+    }
+
+    .card-content h3 {
+        font-size: 22px;
+    }
+
+    .card-content p {
+        font-size: 14px;
+    }
+}
+
+
+/* QUAINT - Extra large menu cards */
+
+.flip-card {
+    height: 540px;
+}
+
+.flip-card-front img {
+    height: 320px;
+}
+
+.card-content {
+    padding: 22px;
+}
+
+.card-content h3 {
+    font-size: 25px;
+}
+
+.card-content p {
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+@media (max-width: 700px) {
+    .flip-card {
+        height: 540px;
+    }
+
+    .flip-card-front img {
+        height: 320px;
+    }
+
+    .card-content h3 {
+        font-size: 24px;
+    }
+}
+
