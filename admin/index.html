@@ -1022,6 +1022,15 @@
                 id="notes"
                 placeholder="شوكولاتة, بندق, كراميل"
             ></textarea>
+            <label>
+                مسببات الحساسية (Allergens)
+            </label>
+
+            <textarea
+                id="allergens"
+                placeholder="الحليب, البيض, القمح, المكسرات"
+            ></textarea>
+
 
 
             <label>
@@ -1350,6 +1359,13 @@
                 "notes",
                 JSON.stringify(notes)
             );
+            const allergens =
+                document.getElementById("allergens").value
+                    .split(",")
+                    .map(item => item.trim())
+                    .filter(Boolean);
+
+            formData.append("allergens", JSON.stringify(allergens));
 
 
             formData.append(
@@ -1360,18 +1376,7 @@
             );
 
 
-            /* =========================
-               KEEP OLD IMAGE
-            ========================= */
-
-            if (currentImage) {
-
-                formData.append(
-                    "image",
-                    currentImage
-                );
-
-            }
+         
 
 
             /* =========================
@@ -1965,6 +1970,8 @@
             parseJSON(
                 item.notes
             );
+        document.getElementById("allergens").value =
+            parseJSON(item.allergens);
 
 
         document.getElementById(

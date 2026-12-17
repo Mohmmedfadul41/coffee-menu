@@ -3,6 +3,7 @@ const express = require("express");
 const path = require("path");
 const fs = require("fs");
 const multer = require("multer");
+const cloudinary = require("cloudinary").v2;
 const db = require("./database-postgres");
 
 const app = express();
@@ -15,16 +16,33 @@ const PORT = process.env.PORT || 4000;
 const imagesDirectory = path.join(__dirname, "public", "images");
 fs.mkdirSync(imagesDirectory, { recursive: true });
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, imagesDirectory),
-    filename: (req, file, cb) => {
-        const uniqueName = Date.now() + "-" + file.originalname;
-        cb(null, uniqueName);
-    }
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-const upload = multer({ storage });
+const upload = multer({
+    storage: multer.memoryStorage()
+});
 
+
+function uploadToCloudinary(file) {
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+            { folder: "quaint-menu" },
+            (error, result) => {
+                if (error) {
+                    return reject(error);
+                }
+
+                resolve(result.secure_url);
+            }
+        );
+
+        stream.end(file.buffer);
+    });
+}
 /* ==================================================
    MIDDLEWARE
 ================================================== */
@@ -272,7 +290,7 @@ app.get("/api/fix-menu", async (req, res) => {
             `, [JSON.stringify(notes), JSON.stringify(ingredients), item.id]);
         }
 
-        res.json({ message: "تم تنظيف بيانات المنيو بنجاح ✅" });
+        res.json({ message: "Ã˜ÂªÃ™â€¦ Ã˜ÂªÃ™â€ Ã˜Â¸Ã™Å Ã™Â Ã˜Â¨Ã™Å Ã˜Â§Ã™â€ Ã˜Â§Ã˜Âª Ã˜Â§Ã™â€žÃ™â€¦Ã™â€ Ã™Å Ã™Ë† Ã˜Â¨Ã™â€ Ã˜Â¬Ã˜Â§Ã˜Â­ Ã¢Å“â€¦" });
     } catch (error) {
         console.error("Fix menu error:", error);
         res.status(500).json({ error: error.message });
@@ -291,20 +309,33 @@ app.post("/api/menu-db", upload.single("image"), async (req, res) => {
         category,
         notes,
         roast,
-        ingredients
+        ingredients,
+        allergens
     } = req.body;
 
-    const image = req.file ? `/images/${req.file.filename}` : "";
+   let image = "";
+
+try {
+    if (req.file) {
+        image = await uploadToCloudinary(req.file);
+    }
+} catch (error) {
+    console.error("Cloudinary upload error:", error);
+    return res.status(500).json({
+        error: "Image upload failed"
+    });
+}
     const parsedNotes = notes || "[]";
     const parsedIngredients = ingredients || "[]";
+    const parsedAllergens = allergens || "[]";
 
     try {
         const result = await db.query(`
             INSERT INTO menu_items (
                 name, description, price, category,
-                image, notes, roast, ingredients
+                image, notes, roast, ingredients, allergens
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             RETURNING id
         `, [
             name,
@@ -314,7 +345,8 @@ app.post("/api/menu-db", upload.single("image"), async (req, res) => {
             image,
             parsedNotes,
             roast || "",
-            parsedIngredients
+            parsedIngredients,
+            parsedAllergens
         ]);
 
         res.json({
@@ -405,6 +437,7 @@ app.delete("/api/menu-db/:id", async (req, res) => {
 
 app.put("/api/menu-db/:id", upload.single("image"), async (req, res) => {
     const id = req.params.id;
+
     const {
         name,
         description,
@@ -412,14 +445,36 @@ app.put("/api/menu-db/:id", upload.single("image"), async (req, res) => {
         category,
         notes,
         roast,
-        ingredients
+        ingredients,
+        allergens
     } = req.body;
 
-    const image = req.file
-        ? `/images/${req.file.filename}`
-        : req.body.image || "";
-
     try {
+        const currentItem = await db.query(
+            "SELECT image FROM menu_items WHERE id = $1",
+            [id]
+        );
+
+        if (currentItem.rowCount === 0) {
+            return res.status(404).json({
+                error: "Item not found"
+            });
+        }
+
+        let image = currentItem.rows[0].image || "";
+
+        if (req.file) {
+            try {
+                image = await uploadToCloudinary(req.file);
+            } catch (uploadError) {
+                console.error("Cloudinary upload error:", uploadError);
+
+                return res.status(500).json({
+                    error: "Image upload failed"
+                });
+            }
+        }
+
         const result = await db.query(`
             UPDATE menu_items SET
                 name = $1,
@@ -429,8 +484,9 @@ app.put("/api/menu-db/:id", upload.single("image"), async (req, res) => {
                 image = $5,
                 notes = $6,
                 roast = $7,
-                ingredients = $8
-            WHERE id = $9
+                ingredients = $8,
+                allergens = $9
+            WHERE id = $10
         `, [
             name,
             description,
@@ -440,33 +496,47 @@ app.put("/api/menu-db/:id", upload.single("image"), async (req, res) => {
             notes || "[]",
             roast || "",
             ingredients || "[]",
+            allergens || "[]",
             id
         ]);
 
         if (result.rowCount === 0) {
-            return res.status(404).json({ error: "Item not found" });
+            return res.status(404).json({
+                error: "Item not found"
+            });
         }
 
-        res.json({ message: "Item updated successfully" });
+        res.json({
+            message: "Item updated successfully"
+        });
+
     } catch (error) {
         console.error("Update error:", error);
-        res.status(500).json({ error: "Cannot update menu item" });
+
+        res.status(500).json({
+            error: "Cannot update menu item"
+        });
     }
 });
-
 /* ==================================================
    DATABASE TEST
 ================================================== */
 
 app.get("/test-db", async (req, res) => {
     try {
-        const result = await db.query("SELECT NOW() AS database_time");
+        const result = await db.query(`
+            SELECT
+                current_database() AS database,
+                inet_server_addr() AS server_address,
+                inet_server_port() AS server_port,
+                (SELECT COUNT(*) FROM menu_items) AS products
+        `);
         res.json({
             message: "PostgreSQL connection works!",
-            databaseTime: result.rows[0].database_time
+            ...result.rows[0]
         });
     } catch (error) {
-        console.error("Database test error:", error);
+        console.error("Database test error:", error.message);
         res.status(500).json({ error: "PostgreSQL connection failed" });
     }
 });
@@ -489,3 +559,4 @@ async function startServer() {
 }
 
 startServer();
+
