@@ -975,6 +975,36 @@ main > h2 {
 
 
 /* ==================================================
+   ALLERGENS
+================================================== */
+
+.flip-card-back .allergens-title {
+    width: 100%;
+    color: #f2c58b;
+    font-size: 13px;
+    margin: 2px 0 8px;
+    text-align: center;
+}
+
+.flip-card-back .allergens {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 13px;
+}
+
+.flip-card-back .allergens span {
+    background: rgba(198, 156, 109, .16);
+    border: 1px solid rgba(198, 156, 109, .35);
+    color: #f5dfc5;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+}
+
+/* ==================================================
    ROAST
 ================================================== */
 

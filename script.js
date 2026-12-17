@@ -41,6 +41,7 @@ async function loadMenu() {
          notes: parseJSON(product.notes),
 
           ingredients: parseJSON(product.ingredients),
+          allergens: parseJSON(product.allergens),
             available:
                 product.available === undefined
                     ? true
@@ -480,6 +481,19 @@ function createFlipCard(product, isFeaturedSection = false) {
                 }
 
             </div>
+
+            ${
+                product.allergens.length > 0
+                    ? `
+                        <h4 class="allergens-title">\u0645\u0633\u0628\u0628\u0627\u062a \u0627\u0644\u062d\u0633\u0627\u0633\u064a\u0629</h4>
+                        <div class="allergens">
+                            ${product.allergens.map(item => `
+                                <span>\u2022 ${escapeHTML(item)}</span>
+                            `).join("")}
+                        </div>
+                    `
+                    : ""
+            }
 
             <strong>
                 ${escapeHTML(product.price)}
